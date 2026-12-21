@@ -29,16 +29,17 @@ jobs:
             tar
 
       - name: Download Windows 7-compatible SDL2 & SDL2_mixer MinGW libraries
+        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          mkdir -p /tmp/sdl_deps
-          cd /tmp/sdl_deps
+          New-Item -ItemType Directory -Force -Path "sdl_deps" | Out-Null
+          gh release download release-2.28.5 --repo libsdl-org/SDL --pattern "SDL2-devel-2.28.5-mingw.tar.gz" --dir "sdl_deps"
+          gh release download release-2.6.3 --repo libsdl-org/SDL_mixer --pattern "SDL2_mixer-devel-2.6.3-mingw.tar.gz" --dir "sdl_deps"
 
-          # Download SDL2 2.28.5 and SDL2_mixer 2.6.3 MinGW archives via GitHub CLI
-          gh release download release-2.28.5 --repo libsdl-org/SDL --pattern "SDL2-devel-2.28.5-mingw.tar.gz"
-          gh release download release-2.6.3 --repo libsdl-org/SDL_mixer --pattern "SDL2_mixer-devel-2.6.3-mingw.tar.gz"
-
+      - name: Install SDL2 libraries & Build OpenTitus
+        run: |
+          cd sdl_deps
           tar -xzf SDL2-devel-2.28.5-mingw.tar.gz
           tar -xzf SDL2_mixer-devel-2.6.3-mingw.tar.gz
 
@@ -49,9 +50,8 @@ jobs:
           # Fix prefix path inside pkg-config (.pc) files so sdl2-config / cmake find /mingw64
           sed -i 's|^prefix=.*|prefix=/mingw64|g' /mingw64/lib/pkgconfig/sdl2.pc
           sed -i 's|^prefix=.*|prefix=/mingw64|g' /mingw64/lib/pkgconfig/SDL2_mixer.pc
+          cd ..
 
-      - name: Build OpenTitus
-        run: |
           export CFLAGS="-O2 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -I/mingw64/include -I/mingw64/include/SDL2"
           export CXXFLAGS="$CFLAGS"
           export LDFLAGS="-L/mingw64/lib"
