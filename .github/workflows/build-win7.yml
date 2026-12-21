@@ -16,20 +16,20 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up MSYS2 (32-bit MinGW for Windows 7 compatibility)
+      - name: Set up MSYS2 (MINGW64 for Windows 7 compatibility)
         uses: msys2/setup-msys2@v2
         with:
-          msystem: MINGW32
+          msystem: MINGW64
           update: false
           install: >-
-            mingw-w64-i686-gcc
-            mingw-w64-i686-cmake
-            mingw-w64-i686-ninja
-            mingw-w64-i686-make
-            mingw-w64-i686-SDL2
-            mingw-w64-i686-SDL2_mixer
-            mingw-w64-i686-SDL
-            mingw-w64-i686-SDL_mixer
+            make
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-cmake
+            mingw-w64-x86_64-ninja
+            mingw-w64-x86_64-SDL2
+            mingw-w64-x86_64-SDL2_mixer
+            mingw-w64-x86_64-SDL
+            mingw-w64-x86_64-SDL_mixer
 
       - name: Build OpenTitus
         run: |
@@ -65,10 +65,9 @@ jobs:
             exit 1
           fi
 
-          # Copy all non-Windows DLL dependencies from /mingw32/bin
-          ldd "$EXE_FILE" | grep -i '/mingw32/bin/' | awk '{print $3}' | xargs -r cp -t .
-          # Also copy extra SDL2_mixer codec DLLs if present
-          cp -f /mingw32/bin/SDL2*.dll /mingw32/bin/libwinpthread-1.dll /mingw32/bin/libgcc_s_dw2-1.dll . 2>/dev/null || true
+          # Copy all non-Windows DLL dependencies from /mingw64/bin
+          ldd "$EXE_FILE" | grep -i '/mingw64/bin/' | awk '{print $3}' | xargs -r cp -t .
+          cp -f /mingw64/bin/SDL2*.dll /mingw64/bin/libwinpthread-1.dll /mingw64/bin/libgcc_s_seh-1.dll . 2>/dev/null || true
 
       - name: Upload Windows 7 Build Artifact
         uses: actions/upload-artifact@v4
