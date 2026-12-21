@@ -26,18 +26,42 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-ninja
-            mingw-w64-x86_64-SDL2
-            mingw-w64-x86_64-sdl2-mixer
+            curl
+            tar
+
+      - name: Download Windows 7-compatible SDL2 & SDL2_mixer MinGW libraries
+        run: |
+          mkdir -p /tmp/sdl_deps
+          cd /tmp/sdl_deps
+
+          # SDL2 2.28.5 and SDL2_mixer 2.6.3 are the final releases supporting Windows 7
+          curl -L -o SDL2.tar.gz "https://github.com"
+          curl -L -o SDL2_mixer.tar.gz "https://github.com"
+
+          tar -xzf SDL2.tar.gz
+          tar -xzf SDL2_mixer.tar.gz
+
+          # Install headers, libs, pkg-config, and DLLs directly into /mingw64
+          cp -rf SDL2-2.28.5/x86_64-w64-mingw32/* /mingw64/
+          cp -rf SDL2_mixer-2.6.3/x86_64-w64-mingw32/* /mingw64/
+
+          # Fix prefix path inside pkg-config (.pc) files so sdl2-config / cmake find /mingw64
+          sed -i 's|^prefix=.*|prefix=/mingw64|g' /mingw64/lib/pkgconfig/sdl2.pc
+          sed -i 's|^prefix=.*|prefix=/mingw64|g' /mingw64/lib/pkgconfig/SDL2_mixer.pc
 
       - name: Build OpenTitus
         run: |
-          export CFLAGS="-O2 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601"
-          export CXXFLAGS="-O2 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601"
+          export CFLAGS="-O2 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -I/mingw64/include -I/mingw64/include/SDL2"
+          export CXXFLAGS="$CFLAGS"
+          export LDFLAGS="-L/mingw64/lib"
 
           mkdir -p release_pkg
 
           if [ -f "CMakeLists.txt" ]; then
-            cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+            cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+              -DCMAKE_PREFIX_PATH=/mingw64 \
+              -DSDL2_INCLUDE_DIR=/mingw64/include/SDL2 \
+              -DSDL2_LIBRARY=/mingw64/lib/libSDL2.dll.a
             cmake --build build
             find build -maxdepth 2 -name "*.exe" -exec cp {} release_pkg/ \;
           elif [ -f "Makefile" ]; then
@@ -48,7 +72,7 @@ jobs:
             find . -maxdepth 2 -name "*.exe" -exec cp {} release_pkg/ \;
           else
             gcc $CFLAGS opentitus.c src/*.c opl/*.c -Iinclude -Iopl \
-              $(sdl2-config --cflags --libs) -lSDL2_mixer -o release_pkg/opentitus.exe
+              $LDFLAGS -lmingw32 -lSDL2main -lSDL2 -lSDL2_mixer -mwindows -o release_pkg/opentitus.exe
           fi
 
           # Copy config files and documentation
@@ -63,9 +87,8 @@ jobs:
             exit 1
           fi
 
-          # Copy all non-Windows DLL dependencies from /mingw64/bin
           ldd "$EXE_FILE" | grep -i '/mingw64/bin/' | awk '{print $3}' | xargs -r cp -t .
-          cp -f /mingw64/bin/SDL2*.dll /mingw64/bin/libwinpthread-1.dll /mingw-w64-x86_64-gcc/bin/libgcc_s_seh-1.dll /mingw64/bin/libgcc_s_seh-1.dll . 2>/dev/null || true
+          cp -f /mingw64/bin/SDL2.dll /mingw64/bin/SDL2_mixer.dll /mingw64/bin/libwinpthread-1.dll /mingw64/bin/libgcc_s_seh-1.dll . 2>/dev/null || true
 
       - name: Upload Windows 7 Build Artifact
         uses: actions/upload-artifact@v4
