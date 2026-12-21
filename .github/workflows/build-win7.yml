@@ -26,20 +26,21 @@ jobs:
             mingw-w64-x86_64-gcc
             mingw-w64-x86_64-cmake
             mingw-w64-x86_64-ninja
-            curl
             tar
 
       - name: Download Windows 7-compatible SDL2 & SDL2_mixer MinGW libraries
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p /tmp/sdl_deps
           cd /tmp/sdl_deps
 
-          # SDL2 2.28.5 and SDL2_mixer 2.6.3 are the final releases supporting Windows 7
-          curl -L -o SDL2.tar.gz "https://github.com"
-          curl -L -o SDL2_mixer.tar.gz "https://github.com"
+          # Download SDL2 2.28.5 and SDL2_mixer 2.6.3 MinGW archives via GitHub CLI
+          gh release download release-2.28.5 --repo libsdl-org/SDL --pattern "SDL2-devel-2.28.5-mingw.tar.gz"
+          gh release download release-2.6.3 --repo libsdl-org/SDL_mixer --pattern "SDL2_mixer-devel-2.6.3-mingw.tar.gz"
 
-          tar -xzf SDL2.tar.gz
-          tar -xzf SDL2_mixer.tar.gz
+          tar -xzf SDL2-devel-2.28.5-mingw.tar.gz
+          tar -xzf SDL2_mixer-devel-2.6.3-mingw.tar.gz
 
           # Install headers, libs, pkg-config, and DLLs directly into /mingw64
           cp -rf SDL2-2.28.5/x86_64-w64-mingw32/* /mingw64/
