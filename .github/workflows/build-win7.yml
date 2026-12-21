@@ -13,15 +13,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Zig 0.13.0 (Last version supporting Windows 7)
+      - name: Set up Zig 0.14.1
         uses: mlugg/setup-zig@v1
         with:
-          version: 0.13.0
+          version: 0.14.1
 
       - name: Build OpenTitus with Zig
         shell: pwsh
         run: |
-          # Build release binary targeting x86_64 Windows with baseline CPU compatibility
+          # Build release binary targeting x86_64-windows-gnu (MSVCRT) with baseline CPU
           zig build -Doptimize=ReleaseSafe -Dcpu=baseline -Dtarget=x86_64-windows-gnu --prefix "./zig-out"
 
       - name: Package Windows 7 Release
