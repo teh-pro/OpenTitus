@@ -1,0 +1,77 @@
+name: Build OpenTitus for Windows 7
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-win7:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up MSYS2 (32-bit MinGW for Windows 7 compatibility)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW32
+          update: false
+          install: >-
+            mingw-w64-i686-gcc
+            mingw-w64-i686-cmake
+            mingw-w64-i686-ninja
+            mingw-w64-i686-make
+            mingw-w64-i686-SDL2
+            mingw-w64-i686-SDL2_mixer
+            mingw-w64-i686-SDL
+            mingw-w64-i686-SDL_mixer
+
+      - name: Build OpenTitus
+        run: |
+          export CFLAGS="-O2 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601"
+          export CXXFLAGS="-O2 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601"
+
+          mkdir -p release_pkg
+
+          if [ -f "CMakeLists.txt" ]; then
+            cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+            cmake --build build
+            find build -maxdepth 2 -name "*.exe" -exec cp {} release_pkg/ \;
+          elif [ -f "Makefile" ]; then
+            make
+            find . -maxdepth 2 -name "*.exe" -exec cp {} release_pkg/ \;
+          elif [ -f "Makefile_win32" ]; then
+            make -f Makefile_win32
+            find . -maxdepth 2 -name "*.exe" -exec cp {} release_pkg/ \;
+          else
+            gcc $CFLAGS opentitus.c src/*.c opl/*.c -Iinclude -Iopl \
+              $(sdl2-config --cflags --libs) -lSDL2_mixer -o release_pkg/opentitus.exe
+          fi
+
+          # Copy config files and documentation
+          cp -f *.conf *.txt README* release_pkg/ 2>/dev/null || true
+
+      - name: Bundle required MinGW & SDL2 DLLs
+        run: |
+          cd release_pkg
+          EXE_FILE=$(ls *.exe | head -n 1)
+          if [ -z "$EXE_FILE" ]; then
+            echo "Build failed: no .exe produced."
+            exit 1
+          fi
+
+          # Copy all non-Windows DLL dependencies from /mingw32/bin
+          ldd "$EXE_FILE" | grep -i '/mingw32/bin/' | awk '{print $3}' | xargs -r cp -t .
+          # Also copy extra SDL2_mixer codec DLLs if present
+          cp -f /mingw32/bin/SDL2*.dll /mingw32/bin/libwinpthread-1.dll /mingw32/bin/libgcc_s_dw2-1.dll . 2>/dev/null || true
+
+      - name: Upload Windows 7 Build Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenTitus-Peterix-Win7
+          path: release_pkg/
